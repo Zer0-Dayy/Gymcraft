@@ -49,6 +49,10 @@ class PlanningTests(unittest.TestCase):
                         self.assertEqual(estimate(routine["items"]), routine["minutes"])
                         for item in routine["items"]:
                             self.assertTrue(set(self.catalog[item["exercise_id"]]["gear"]) <= {*gear, "Bodyweight"})
+        with_bar = build_routine(0, ["Pull-up bar"], 20, self.catalog)
+        with_band = build_routine(0, ["Pull-up bar", "Resistance band"], 20, self.catalog)
+        self.assertIn("wg-475", [item["exercise_id"] for item in with_bar["items"]])
+        self.assertIn("band-pullup", [item["exercise_id"] for item in with_band["items"]])
         self.assertIsNone(build_routine(0, [], 19, self.catalog))
         self.assertEqual(preferred_days({0: 45, 1: 25, 2: 30, 4: 45, 6: 10}, 3), [0, 2, 4])
 

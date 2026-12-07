@@ -65,7 +65,8 @@ legend { padding: 0; }
 .breadcrumb { display: flex; align-items: center; gap: 10px; font-size: .83rem; }
 .breadcrumb > span:first-child, .breadcrumb-slash { color: var(--muted); }
 .top-date { color: var(--soft); font-weight: 530; font-size: .83rem; white-space: nowrap; }
-.mobile-brand { display: none; }
+.top-actions { display: flex; align-items: center; gap: 9px; }
+.mobile-brand, .mobile-logout { display: none; }
 .main { max-width: 1360px; margin: 0 auto; padding: 32px clamp(20px, 4vw, 52px) 45px; }
 .main:focus { outline: none; }
 .page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 17px; margin-bottom: 22px; }
@@ -266,6 +267,8 @@ textarea { resize: vertical; }
   .content-shell { margin-left: 0; }
   .topbar { min-height: 60px; padding: 0 15px; }
   .breadcrumb { display: none; }
+  .mobile-logout { display: block; }
+  .mobile-logout .button { min-height: 36px; }
   .mobile-brand { display: inline-flex; font-size: 1.32rem; }
   .mobile-brand .brand-mark { width: 29px; height: 29px; border-radius: 7px; }
   .mobile-brand .icon { width: 21px; height: 21px; }

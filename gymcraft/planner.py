@@ -14,26 +14,31 @@ MINIMUM_MINUTES = 20
 # Each position is ordered by the suitability of the movement for that day.
 ROUTINES = (
     ("Full body A", (
-        ("wg-371", "wg-203", "air-squat"),
+        ("wg-371", "wg-203", "wg-1734", "air-squat"),
         ("wg-129", "wg-537", "incline-pushup", "wg-1551", "wall-pushup"),
-        ("wg-355", "band-pullup", "wg-81", "wg-2669", "glute-bridge"),
+        ("wg-355", "band-pullup", "wg-475", "wg-81", "wg-2669", "glute-bridge"),
     ), (
-        ("wg-366", "wg-1652", "glute-bridge"),
+        ("wg-366", "wg-1652", "kettlebell-swing", "glute-bridge"),
         ("wg-458", "dead-bug"),
     )),
     ("Full body B", (
-        ("wg-203", "wg-371", "split-squat"),
+        ("wg-203", "wg-371", "wg-1734", "split-squat"),
         ("wg-543", "wg-567", "wg-537", "incline-pushup", "wg-1551", "wall-pushup"),
-        ("wg-1117", "wg-81", "wg-2669", "band-pullup", "wg-355", "dead-bug"),
+        ("wg-1117", "wg-81", "wg-2669", "band-pullup", "wg-475", "wg-355", "dead-bug"),
     ), (
-        ("wg-1652", "wg-366", "glute-bridge"),
+        ("wg-1652", "wg-366", "kettlebell-swing", "glute-bridge"),
         ("wg-369", "wg-458"),
     )),
 )
 
 
 def target(exercise, sets=2):
-    low, high = (20, 30) if exercise["tracking"] == "timed" else (8, 12)
+    if exercise["tracking"] == "timed":
+        low, high = 20, 30
+    elif exercise["id"] == "wg-475":
+        low, high = 4, 8
+    else:
+        low, high = 8, 12
     return {
         "slot": uuid4().hex, "exercise_id": exercise["id"], "sets": sets,
         "low": low, "high": high, "skipped": False,

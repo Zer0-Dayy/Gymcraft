@@ -40,7 +40,13 @@
           <span class="brand-mark"><svg class="icon"><use href="#icon-logo"/></svg></span><span>gymcraft<span class="brand-stop">.</span></span>
         </a>
         <div id="breadcrumb" class="breadcrumb"><span>Workspace</span><span class="breadcrumb-slash">/</span><span>Today</span></div>
-        <span id="top-date" class="top-date"></span>
+        <div class="top-actions">
+          <span id="top-date" class="top-date"></span>
+          {% if require_login %}<form class="mobile-logout" action="{{ url_for('logout') }}" method="post">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button class="button icon-only quiet" type="submit" aria-label="Sign out"><svg class="icon" aria-hidden="true"><use href="#icon-logout"/></svg></button>
+          </form>{% endif %}
+        </div>
       </header>
       <main id="main" class="main" tabindex="-1" aria-busy="true">
         <p class="loading">Loading Gymcraft…</p>

@@ -48,11 +48,12 @@ To install directly with Docker Compose, download the repository and run
 docker compose exec --user 10001:10001 gymcraft flask --app gymcraft owner-password
 ```
 
-If the image is unavailable for your install, build the checked-out source on
+For a GHCR package with private visibility, sign in to GHCR on the CasaOS host
+as the package owner before importing. You can also build the checked-out source on
 your CasaOS host:
 
 ```sh
-docker build -t ghcr.io/zer0-dayy/gymcraft:v1.0.0 .
+docker build -t ghcr.io/zer0-dayy/gymcraft:v1.0.1 .
 docker compose up -d --pull never
 ```
 
