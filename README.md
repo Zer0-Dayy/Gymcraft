@@ -17,7 +17,7 @@ laptop to plan a week and on your phone to log sets at the gym.
 
 1. In CasaOS, open **Custom Install** → **Import** and use
    [compose.yaml](https://raw.githubusercontent.com/Zer0-Dayy/Gymcraft/main/compose.yaml).
-   The container listens on host loopback port **3004** and maps
+   The container publishes port **3004** on your home network and maps
    `/DATA/AppData/gymcraft` on the server to `/data` in the container.
 2. In a terminal on your CasaOS server, find the running container name and set
    a single-owner password. Use at least 12 characters.
@@ -28,18 +28,49 @@ laptop to plan a week and on your phone to log sets at the gym.
      flask --app gymcraft owner-password
    ```
 
-3. Join the CasaOS server, phone, and laptop to your private Tailscale network.
-   Enable HTTPS on the tailnet if prompted, then run this on the server.
+3. Open the Gymcraft tile or visit `http://YOUR_CASAOS_IP:3004` from your
+   home network and sign in. Use this HTTP address on your trusted home
+   network. Keep port 3004 off your router's port-forwarding list.
 
-   ```sh
-   sudo tailscale serve --bg --https=8443 http://127.0.0.1:3004
-   tailscale serve status
-   ```
+### Access Gymcraft outside your home with Tailscale
 
-4. Connect your phone or laptop to Tailscale, open the HTTPS URL printed by
-   Tailscale, and sign in. Use this URL as your bookmark. The CasaOS tile
-   manages the container, while Tailscale serves the browser interface over
-   HTTPS.
+Join the CasaOS server, phone, and laptop to your private Tailscale network.
+Enable HTTPS on the tailnet if prompted, then run this on the server.
+
+```sh
+sudo tailscale serve --bg --https=8443 http://127.0.0.1:3004
+tailscale serve status
+```
+
+On your phone or laptop, connect to Tailscale and open the HTTPS URL printed
+by `tailscale serve status`. Gymcraft uses secure cookies through Tailscale
+Serve. For a Tailscale-only installation, add `host_ip: 127.0.0.1` to the
+port mapping and set `GYMCRAFT_SECURE_COOKIE` to `"1"` in Compose.
+
+### Enable home network access on an existing install
+
+Update the installed Compose configuration and keep the same host folder
+mapped to `/data`. To find the Compose file and project name on your server,
+find Gymcraft in `docker ps -a` and inspect that container.
+
+```sh
+sudo docker ps -a --format '{{.Names}}\t{{.Image}}'
+sudo docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}} {{index .Config.Labels "com.docker.compose.project.config_files"}}' YOUR_GYMCRAFT_CONTAINER
+```
+
+In that file, set the image to `ghcr.io/zer0-dayy/gymcraft:v1.0.2`, remove
+`host_ip: 127.0.0.1` from the port mapping, and add `GYMCRAFT_SECURE_COOKIE: "0"`
+under `environment`. If the port is written as `127.0.0.1:3004:3004`, change
+it to `3004:3004`. Apply the updated file using the existing Compose project.
+
+```sh
+sudo docker compose -p YOUR_PROJECT -f /path/to/installed/compose.yaml up -d --pull always
+```
+
+Reload Gymcraft from your laptop. Your owner password and saved workouts
+are stored in the `/data` mount.
+
+### Install with Docker Compose
 
 To install directly with Docker Compose, download the repository and run
 `docker compose up -d`. You can run the owner command using Compose:
@@ -48,12 +79,10 @@ To install directly with Docker Compose, download the repository and run
 docker compose exec --user 10001:10001 gymcraft flask --app gymcraft owner-password
 ```
 
-For a GHCR package with private visibility, sign in to GHCR on the CasaOS host
-as the package owner before importing. You can also build the checked-out source on
-your CasaOS host:
+You can also build the checked-out source on your CasaOS host.
 
 ```sh
-docker build -t ghcr.io/zer0-dayy/gymcraft:v1.0.1 .
+docker build -t ghcr.io/zer0-dayy/gymcraft:v1.0.2 .
 docker compose up -d --pull never
 ```
 

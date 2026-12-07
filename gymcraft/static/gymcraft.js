@@ -36,7 +36,8 @@ const esc = (value = "") => String(value ?? "").replace(/[&<>"']/g, (char) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
 const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="#icon-${name}"/></svg>`;
 const asset = (filename) => `/static/media/${encodeURIComponent(filename)}`;
-const uid = () => crypto.randomUUID().replaceAll("-", "");
+const uid = () => Array.from(crypto.getRandomValues(new Uint8Array(16)),
+  (byte) => byte.toString(16).padStart(2, "0")).join("");
 const atDay = (day) => new Date(`${day}T12:00:00Z`);
 function addDays(day, offset) {
   const value = atDay(day);

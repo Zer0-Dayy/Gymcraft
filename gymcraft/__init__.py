@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 
 import click
 from flask import Flask, abort, jsonify, redirect, render_template, request, session, url_for
+from flask.sessions import SecureCookieSessionInterface
 from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -15,8 +16,17 @@ from .api import api
 from .catalog import load_catalog
 
 
+class GymcraftSessionInterface(SecureCookieSessionInterface):
+    def get_cookie_secure(self, app):
+        # Tailscale Serve terminates TLS and marks the request as HTTPS.
+        # The proxy header can add Secure, never disable it.
+        return (super().get_cookie_secure(app) or request.is_secure
+                or request.headers.get("X-Forwarded-Proto") == "https")
+
+
 def create_app(config=None):
     app = Flask(__name__)
+    app.session_interface = GymcraftSessionInterface()
     app.config.from_mapping(
         DATABASE=os.environ.get("GYMCRAFT_DB", "data/gymcraft.sqlite3"),
         TIMEZONE=os.environ.get("GYMCRAFT_TZ", "Africa/Tunis"),

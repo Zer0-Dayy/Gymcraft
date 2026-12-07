@@ -161,6 +161,15 @@ class AppTests(unittest.TestCase):
         cli.invoke(args=["owner-password", "--password", "test-only-rotation"])
         self.assertEqual(client.get("/api/state", base_url="https://gymcraft.test").status_code, 401)
 
+    def test_session_cookies_match_lan_http_and_tailscale_https(self):
+        app = create_app({**self.config, "SESSION_COOKIE_SECURE": False})
+        lan = app.test_client().get("/", base_url="http://home-server.local:3004")
+        self.assertIn("HttpOnly", lan.headers["Set-Cookie"])
+        self.assertNotIn("; Secure", lan.headers["Set-Cookie"])
+        proxy = app.test_client().get("/", base_url="http://home-server.example.ts.net:8443",
+                                      headers={"X-Forwarded-Proto": "https"})
+        self.assertIn("; Secure", proxy.headers["Set-Cookie"])
+
 
 if __name__ == "__main__":
     unittest.main()
