@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101113">
+  <title>Sign in · Gymcraft</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='gymcraft.css') }}">
+</head>
+<body class="auth-page">
+  {% include 'symbols.html' %}
+  <main class="panel auth-panel">
+    <span class="brand"><span class="brand-mark"><svg class="icon"><use href="#icon-logo"/></svg></span><span>gymcraft<span class="brand-stop">.</span></span></span>
+    {% if owner %}
+      <h1>Sign in</h1>
+      <p class="muted">Open your personal workout log.</p>
+      <form method="post" class="stack">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label class="field">Password <input name="password" type="password" autocomplete="current-password" required autofocus maxlength="256"></label>
+        {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
+        <button class="button primary" type="submit">Sign in</button>
+      </form>
+    {% else %}
+      <h1>Set up your login</h1>
+      <p class="muted">Set the owner password in the Gymcraft container, then reload this page.</p>
+      <pre><code>docker compose exec --user 10001:10001 gymcraft flask --app gymcraft owner-password</code></pre>
+    {% endif %}
+  </main>
+</body>
+</html>

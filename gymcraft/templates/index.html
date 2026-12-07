@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101113">
+  <meta name="csrf-token" content="{{ csrf }}">
+  <title>Gymcraft</title>
+  <link rel="icon" href="{{ url_for('static', filename='icon.png') }}" type="image/png">
+  <link rel="stylesheet" href="{{ url_for('static', filename='gymcraft.css') }}">
+  <script src="{{ url_for('static', filename='gymcraft.js') }}" defer></script>
+</head>
+<body>
+  {% include 'symbols.html' %}
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#today" aria-label="Gymcraft home">
+        <span class="brand-mark"><svg class="icon"><use href="#icon-logo"/></svg></span>
+        <span>gymcraft<span class="brand-stop">.</span></span>
+      </a>
+      <nav class="primary-nav" aria-label="Main navigation">
+        {% for key, label in [('today','Today'),('plan','Plan'),('exercises','Exercises'),('progress','Progress')] %}
+        <a href="#{{ key }}" data-nav="{{ key }}"><svg class="icon" aria-hidden="true"><use href="#icon-{{ key }}"/></svg><span>{{ label }}</span></a>
+        {% endfor %}
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="sidebar-status"><span class="status-dot"></span><span>Personal workspace</span></div>
+        {% if require_login %}
+        <form action="{{ url_for('logout') }}" method="post">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button class="text-button" type="submit"><svg class="icon" aria-hidden="true"><use href="#icon-logout"/></svg> Sign out</button>
+        </form>
+        {% endif %}
+      </div>
+    </aside>
+    <div class="content-shell">
+      <header class="topbar">
+        <a class="brand mobile-brand" href="#today" aria-label="Gymcraft home">
+          <span class="brand-mark"><svg class="icon"><use href="#icon-logo"/></svg></span><span>gymcraft<span class="brand-stop">.</span></span>
+        </a>
+        <div id="breadcrumb" class="breadcrumb"><span>Workspace</span><span class="breadcrumb-slash">/</span><span>Today</span></div>
+        <span id="top-date" class="top-date"></span>
+      </header>
+      <main id="main" class="main" tabindex="-1" aria-busy="true">
+        <p class="loading">Loading Gymcraft…</p>
+      </main>
+    </div>
+  </div>
+  <dialog id="dialog" class="dialog" aria-labelledby="dialog-title">
+    <div id="dialog-inner"></div>
+  </dialog>
+  <div id="notice" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

@@ -1,0 +1,162 @@
+import csv
+import io
+import tempfile
+import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+from uuid import uuid4
+
+from gymcraft import create_app
+from gymcraft.catalog import load_catalog
+from gymcraft.planner import build_routine, estimate, preferred_days
+
+CLOCK = datetime(2026, 12, 7, 7, 30, tzinfo=timezone.utc)
+
+
+class PlanningTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.catalog = load_catalog()
+
+    def test_bundled_catalog_covers_equipment_and_has_real_assets(self):
+        root = Path(__file__).resolve().parents[1] / "gymcraft" / "static" / "media"
+        self.assertGreaterEqual(len(self.catalog), 200)
+        names = {entry["name"].casefold() for entry in self.catalog.values()}
+        self.assertTrue({"push-up", "pull-up", "dumbbell goblet squat", "leg press"}.issubset(names))
+        families = set(gear for entry in self.catalog.values() for gear in entry["gear"])
+        self.assertTrue({"Bodyweight", "Dumbbells", "Barbell", "Kettlebell", "Resistance band",
+                         "Cable machine", "Pull-up bar", "Leg press machine"}.issubset(families))
+        for entry in self.catalog.values():
+            with self.subTest(exercise=entry["name"]):
+                self.assertTrue(entry["directions"])
+                self.assertTrue(entry["media"])
+                for media in entry["media"]:
+                    self.assertTrue(media["credit"] and media["license"])
+                    self.assertGreater((root / media["file"]).stat().st_size, 100)
+                    if media["kind"] == "video":
+                        self.assertGreater((root / media["poster"]).stat().st_size, 100)
+
+    def test_budgets_and_compatible_routines(self):
+        gear_cases = [[], ["Dumbbells"], ["Dumbbells", "Leg press machine", "Chest press machine",
+                                        "Lat pulldown machine", "Shoulder press machine", "Cable machine"]]
+        for gear in gear_cases:
+            for time in [20, 45, 60]:
+                for routine_index in range(2):
+                    with self.subTest(gear=gear, time=time, routine=routine_index):
+                        routine = build_routine(routine_index, gear, time, self.catalog)
+                        self.assertGreaterEqual(len(routine["items"]), 3)
+                        self.assertLessEqual(routine["minutes"], time)
+                        self.assertEqual(estimate(routine["items"]), routine["minutes"])
+                        for item in routine["items"]:
+                            self.assertTrue(set(self.catalog[item["exercise_id"]]["gear"]) <= {*gear, "Bodyweight"})
+        self.assertIsNone(build_routine(0, [], 19, self.catalog))
+        self.assertEqual(preferred_days({0: 45, 1: 25, 2: 30, 4: 45, 6: 10}, 3), [0, 2, 4])
+
+
+class AppTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.path = Path(self.directory.name) / "gymcraft.sqlite3"
+        self.config = {"TESTING": True, "DATABASE": self.path,
+                       "NOW": lambda: CLOCK, "REQUIRE_LOGIN": False}
+        self.app = create_app(self.config)
+        self.client = self.app.test_client()
+        self.client.get("/")
+        with self.client.session_transaction() as session:
+            self.csrf = session["csrf"]
+
+    def request(self, method, endpoint, data=None, expected=200):
+        response = self.client.open(
+            "/api" + endpoint, method=method, json=data, headers={"X-CSRF-Token": self.csrf},
+        )
+        self.assertEqual(response.status_code, expected, response.get_data(as_text=True))
+        return response.get_json()
+
+    def test_replanning_preserves_started_sessions_and_retry_does_not_duplicate_set(self):
+        config = {"days": {"0": 45, "2": 20, "4": 60, "6": 15}, "gear": ["Dumbbells"], "count": 3}
+        preview = self.request("POST", "/plan/preview", config)
+        self.assertEqual(len(preview["plans"]), 12)
+        self.assertEqual(preview["preferences"]["selected"], [0, 2, 4])
+        self.request("POST", "/plan", config)
+        plans = self.request("GET", "/state")["plans"]
+        plan = plans[0]
+        session_id = uuid4().hex
+        self.request("POST", "/sessions", {"id": session_id, "plan_id": plan["id"]}, expected=201)
+        self.assertEqual(self.request("POST", "/sessions", {"id": uuid4().hex, "plan_id": plan["id"]})["id"],
+                         session_id)
+        item = plan["items"][0]
+        path = f"/sessions/{session_id}/sets/{uuid4().hex}"
+        set_data = {"slot": item["slot"], "quantity": 12, "load": 15}
+        self.request("PUT", path, set_data)
+        self.request("PUT", path, set_data)
+        self.request("POST", "/plan", {**config, "days": {"1": 45, "2": 20}})
+        state = self.request("GET", "/state")
+        self.assertIn(plan["id"], [row["id"] for row in state["plans"]])
+        self.assertEqual(len(state["sessions"][0]["sets"]), 1)
+        self.request("PATCH", f"/sessions/{session_id}", {"finish": True})
+        self.request("PUT", path, {**set_data, "quantity": 10})
+        self.request("PUT", f"/sessions/{session_id}/sets/{uuid4().hex}", set_data, expected=409)
+        state = self.request("GET", "/state")
+        self.assertTrue(state["sessions"][0]["finished_at"])
+        self.assertEqual(state["sessions"][0]["sets"][0]["quantity"], 10)
+        exported = self.client.get("/api/export/workouts.csv")
+        rows = list(csv.reader(io.StringIO(exported.get_data(as_text=True))))
+        self.assertEqual(rows[1][4:6], ["10", "15.0"])
+
+    def test_ad_hoc_sessions_support_timed_banded_and_bodyweight_sets(self):
+        session_id = uuid4().hex
+        self.request("POST", "/sessions", {"id": session_id, "day": "2026-12-06"}, expected=201)
+        items = [{"exercise_id": exercise_id, "slot": uuid4().hex}
+                 for exercise_id in ("wg-458", "band-pullup", "wg-1551")]
+        self.request("PATCH", f"/sessions/{session_id}", {"items": items})
+        for item, value in zip(items, ({"quantity": 28}, {"quantity": 7, "band": "blue"},
+                                       {"quantity": 12, "warmup": True})):
+            self.request("PUT", f"/sessions/{session_id}/sets/{uuid4().hex}", {"slot": item["slot"], **value})
+        self.request("PATCH", f"/sessions/{session_id}", {"items": items[1:]}, expected=409)
+        state = self.request("GET", "/state")
+        self.assertEqual(state["sessions"][0]["day"], "2026-12-06")
+        self.assertTrue(any(row["band"] == "blue" for row in state["sessions"][0]["sets"]))
+        self.request("PUT", "/notes/wg-1551", {"value": "Hands just outside shoulder width"})
+        self.request("PUT", "/weigh-ins/2026-12-05", {"kg": 80})
+        self.request("PUT", "/weigh-ins/2026-12-05", {"kg": 79.5})
+        self.request("PUT", "/weigh-ins/2026-12-08", {"kg": 79}, expected=400)
+        reopened = create_app(self.config).test_client().get("/api/state").get_json()
+        self.assertEqual(reopened["weigh_ins"], [{"day": "2026-12-05", "kg": 79.5}])
+        self.assertEqual(len(reopened["sessions"][0]["sets"]), 3)
+        self.assertIn("wg-1551", reopened["notes"])
+
+    def test_skip_move_and_plan_extension(self):
+        self.request("POST", "/plan", {"days": {"0": 20}, "gear": [], "count": 1})
+        state = self.request("GET", "/state")
+        first = state["plans"][0]
+        self.request("PATCH", f"/plans/{first['id']}", {"status": "skipped", "day": "2026-12-08"})
+        self.request("PATCH", f"/plans/{first['id']}", {"status": "planned"})
+        self.request("POST", "/plan/extend", {})
+        state = self.request("GET", "/state")
+        self.assertEqual(len(state["plans"]), 8)
+        self.assertEqual(state["plans"][0]["day"], "2026-12-08")
+
+    def test_production_login_and_csrf(self):
+        app = create_app({**self.config, "REQUIRE_LOGIN": True, "SESSION_COOKIE_SECURE": True})
+        cli = app.test_cli_runner()
+        result = cli.invoke(args=["owner-password", "--password", "test-only-password"])
+        self.assertEqual(result.exit_code, 0, result.output)
+        client = app.test_client()
+        self.assertEqual(client.get("/api/state").status_code, 401)
+        client.get("/login", base_url="https://gymcraft.test")
+        with client.session_transaction(base_url="https://gymcraft.test") as session:
+            csrf = session["csrf"]
+        response = client.post("/login", data={"csrf": csrf, "password": "test-only-password"},
+                               base_url="https://gymcraft.test")
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("Secure", response.headers["Set-Cookie"])
+        self.assertEqual(client.get("/api/state", base_url="https://gymcraft.test").status_code, 200)
+        self.assertEqual(client.put("/api/weigh-ins/2026-12-06", json={"kg": 80},
+                                    base_url="https://gymcraft.test").status_code, 403)
+        cli.invoke(args=["owner-password", "--password", "test-only-rotation"])
+        self.assertEqual(client.get("/api/state", base_url="https://gymcraft.test").status_code, 401)
+
+
+if __name__ == "__main__":
+    unittest.main()

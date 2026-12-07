@@ -1,0 +1,384 @@
+[
+  {
+    "id": "air-squat",
+    "name": "Bodyweight squat",
+    "gear": [
+      "Bodyweight"
+    ],
+    "pattern": "Squat",
+    "tracking": "reps",
+    "area": "Legs",
+    "muscles": [
+      "Quads",
+      "Glutes"
+    ],
+    "aliases": [],
+    "level": "Foundation",
+    "directions": [
+      "Stand with your feet around shoulder width apart.",
+      "Sit down between your hips with your knees tracking over your toes and your heels grounded.",
+      "Push through your feet to return to standing."
+    ],
+    "source": "https://github.com/Zer0-Dayy/Gymcraft",
+    "media": [
+      {
+        "kind": "image",
+        "file": "air-squat-1.webp",
+        "credit": "Gymcraft",
+        "license": "CC0 1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "source": "https://github.com/Zer0-Dayy/Gymcraft",
+        "alt": "Bodyweight squat: starting position"
+      },
+      {
+        "kind": "image",
+        "file": "air-squat-2.webp",
+        "credit": "Gymcraft",
+        "license": "CC0 1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "source": "https://github.com/Zer0-Dayy/Gymcraft",
+        "alt": "Bodyweight squat: movement position"
+      }
+    ]
+  },
+  {
+    "id": "split-squat",
+    "name": "Bodyweight split squat",
+    "gear": [
+      "Bodyweight"
+    ],
+    "pattern": "Squat",
+    "tracking": "reps",
+    "area": "Legs",
+    "muscles": [
+      "Quads",
+      "Glutes"
+    ],
+    "aliases": [],
+    "level": "Foundation",
+    "directions": [
+      "Stand in a long staggered stance with your back heel raised.",
+      "Bend both knees to lower straight down. Keep your front foot flat.",
+      "Press through your front foot to rise. Repeat on both sides."
+    ],
+    "source": "https://github.com/Zer0-Dayy/Gymcraft",
+    "media": [
+      {
+        "kind": "image",
+        "file": "split-squat-1.webp",
+        "credit": "Gymcraft",
+        "license": "CC0 1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "source": "https://github.com/Zer0-Dayy/Gymcraft",
+        "alt": "Bodyweight split squat: starting position"
+      },
+      {
+        "kind": "image",
+        "file": "split-squat-2.webp",
+        "credit": "Gymcraft",
+        "license": "CC0 1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "source": "https://github.com/Zer0-Dayy/Gymcraft",
+        "alt": "Bodyweight split squat: movement position"
+      }
+    ]
+  },
+  {
+    "id": "glute-bridge",
+    "name": "Glute bridge",
+    "gear": [
+      "Bodyweight"
+    ],
+    "pattern": "Hinge",
+    "tracking": "reps",
+    "area": "Legs",
+    "muscles": [
+      "Glutes",
+      "Hamstrings"
+    ],
+    "aliases": [],
+    "level": "Foundation",
+    "directions": [
+      "Lie on your back with your knees bent and feet flat.",
+      "Press through your feet and lift your hips until shoulders, hips, and knees align.",
+      "Pause briefly, then lower your hips under control."
+    ],
+    "source": "https://github.com/Zer0-Dayy/Gymcraft",
+    "media": [
+      {
+        "kind": "image",
+        "file": "glute-bridge-1.webp",
+        "credit": "Gymcraft",
+        "license": "CC0 1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "source": "https://github.com/Zer0-Dayy/Gymcraft",
+        "alt": "Glute bridge: starting position"
+      },
+      {
+        "kind": "image",
+        "file": "glute-bridge-2.webp",
+        "credit": "Gymcraft",
+        "license": "CC0 1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "source": "https://github.com/Zer0-Dayy/Gymcraft",
+        "alt": "Glute bridge: movement position"
+      }
+    ]
+  },
+  {
+    "id": "dead-bug",
+    "name": "Dead bug",
+    "gear": [
+      "Bodyweight"
+    ],
+    "pattern": "Core",
+    "tracking": "reps",
+    "area": "Abs",
+    "muscles": [
+      "Abs"
+    ],
+    "aliases": [],
+    "level": "Foundation",
+    "directions": [
+      "Lie on your back with your arms up and your knees bent above your hips.",
+      "Extend the opposite arm and leg toward the floor. Keep your lower back steady.",
+      "Return to the start and switch sides."
+    ],
+    "source": "https://github.com/Zer0-Dayy/Gymcraft",
+    "media": [
+      {
+        "kind": "image",
+        "file": "dead-bug-1.webp",
+        "credit": "Gymcraft",
+        "license": "CC0 1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "source": "https://github.com/Zer0-Dayy/Gymcraft",
+        "alt": "Dead bug: starting position"
+      },
+      {
+        "kind": "image",
+        "file": "dead-bug-2.webp",
+        "credit": "Gymcraft",
+        "license": "CC0 1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "source": "https://github.com/Zer0-Dayy/Gymcraft",
+        "alt": "Dead bug: movement position"
+      }
+    ]
+  },
+  {
+    "id": "wg-1551",
+    "name": "Push-up",
+    "gear": [
+      "Bodyweight"
+    ],
+    "pattern": "Horizontal push",
+    "tracking": "reps",
+    "area": "Chest",
+    "muscles": [
+      "Chest",
+      "Triceps"
+    ],
+    "aliases": [
+      "Pushups",
+      "Push ups",
+      "Press-up"
+    ],
+    "level": "Foundation",
+    "directions": [
+      "Place your hands just outside shoulder width and hold a straight line from head to heels.",
+      "Bend your elbows back and lower your chest toward the floor with control.",
+      "Press the floor away to straighten your arms and return to the starting position."
+    ],
+    "source": "https://github.com/Zer0-Dayy/Gymcraft",
+    "media": [
+      {
+        "kind": "image",
+        "file": "pushup-1.webp",
+        "credit": "Gymcraft",
+        "license": "CC0 1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "source": "https://github.com/Zer0-Dayy/Gymcraft",
+        "alt": "Push-up: starting position"
+      },
+      {
+        "kind": "image",
+        "file": "pushup-2.webp",
+        "credit": "Gymcraft",
+        "license": "CC0 1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "source": "https://github.com/Zer0-Dayy/Gymcraft",
+        "alt": "Push-up: movement position"
+      }
+    ]
+  },
+  {
+    "id": "incline-pushup",
+    "name": "Incline push-up",
+    "gear": [
+      "Bench"
+    ],
+    "pattern": "Horizontal push",
+    "tracking": "reps",
+    "area": "Chest",
+    "muscles": [
+      "Chest",
+      "Triceps"
+    ],
+    "aliases": [],
+    "level": "Foundation",
+    "directions": [
+      "Place your hands on a firm, stable bench and walk your feet back.",
+      "Maintain a straight line through your body as you lower your chest toward your hands.",
+      "Press into the bench and return to the start."
+    ],
+    "source": "https://github.com/Zer0-Dayy/Gymcraft",
+    "media": [
+      {
+        "kind": "image",
+        "file": "incline-pushup-1.webp",
+        "credit": "Gymcraft",
+        "license": "CC0 1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "source": "https://github.com/Zer0-Dayy/Gymcraft",
+        "alt": "Incline push-up: starting position"
+      },
+      {
+        "kind": "image",
+        "file": "incline-pushup-2.webp",
+        "credit": "Gymcraft",
+        "license": "CC0 1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "source": "https://github.com/Zer0-Dayy/Gymcraft",
+        "alt": "Incline push-up: movement position"
+      }
+    ]
+  },
+  {
+    "id": "wall-pushup",
+    "name": "Wall push-up",
+    "gear": [
+      "Bodyweight"
+    ],
+    "pattern": "Horizontal push",
+    "tracking": "reps",
+    "area": "Chest",
+    "muscles": [
+      "Chest",
+      "Triceps"
+    ],
+    "aliases": [],
+    "level": "Foundation",
+    "directions": [
+      "Stand a comfortable step away from a wall and place your palms at chest height.",
+      "Bend your elbows and bring your chest toward the wall while keeping your body straight.",
+      "Push through your palms to straighten your arms."
+    ],
+    "source": "https://github.com/Zer0-Dayy/Gymcraft",
+    "media": [
+      {
+        "kind": "image",
+        "file": "wall-pushup-1.webp",
+        "credit": "Gymcraft",
+        "license": "CC0 1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "source": "https://github.com/Zer0-Dayy/Gymcraft",
+        "alt": "Wall push-up: starting position"
+      },
+      {
+        "kind": "image",
+        "file": "wall-pushup-2.webp",
+        "credit": "Gymcraft",
+        "license": "CC0 1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "source": "https://github.com/Zer0-Dayy/Gymcraft",
+        "alt": "Wall push-up: movement position"
+      }
+    ]
+  },
+  {
+    "id": "band-pullup",
+    "name": "Band-assisted pull-up",
+    "gear": [
+      "Pull-up bar",
+      "Resistance band"
+    ],
+    "pattern": "Vertical pull",
+    "tracking": "band",
+    "area": "Back",
+    "muscles": [
+      "Lats",
+      "Biceps"
+    ],
+    "aliases": [],
+    "level": "Standard",
+    "directions": [
+      "Loop an undamaged long band securely over the pull-up bar. Use a stable step to place one knee in the loop.",
+      "Grab the bar and pull your elbows down until your chin clears the bar.",
+      "Lower under control and step back onto the support before removing your knee."
+    ],
+    "source": "https://github.com/Zer0-Dayy/Gymcraft",
+    "media": [
+      {
+        "kind": "image",
+        "file": "band-pullup-1.webp",
+        "credit": "Gymcraft",
+        "license": "CC0 1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "source": "https://github.com/Zer0-Dayy/Gymcraft",
+        "alt": "Band-assisted pull-up: starting position"
+      },
+      {
+        "kind": "image",
+        "file": "band-pullup-2.webp",
+        "credit": "Gymcraft",
+        "license": "CC0 1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "source": "https://github.com/Zer0-Dayy/Gymcraft",
+        "alt": "Band-assisted pull-up: movement position"
+      }
+    ]
+  },
+  {
+    "id": "kettlebell-swing",
+    "name": "Two-hand kettlebell swing",
+    "gear": [
+      "Kettlebell"
+    ],
+    "pattern": "Hinge",
+    "tracking": "weighted",
+    "area": "Legs",
+    "muscles": [
+      "Glutes",
+      "Hamstrings"
+    ],
+    "aliases": [],
+    "level": "Standard",
+    "directions": [
+      "Hold a kettlebell with both hands. Hinge at your hips and guide the bell between your thighs.",
+      "Drive your hips forward to stand tall and let the bell float to about chest height.",
+      "Let the bell swing back into the next hip hinge and keep the motion controlled."
+    ],
+    "source": "https://github.com/Zer0-Dayy/Gymcraft",
+    "media": [
+      {
+        "kind": "image",
+        "file": "kettlebell-swing-1.webp",
+        "credit": "Gymcraft",
+        "license": "CC0 1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "source": "https://github.com/Zer0-Dayy/Gymcraft",
+        "alt": "Two-hand kettlebell swing: starting position"
+      },
+      {
+        "kind": "image",
+        "file": "kettlebell-swing-2.webp",
+        "credit": "Gymcraft",
+        "license": "CC0 1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "source": "https://github.com/Zer0-Dayy/Gymcraft",
+        "alt": "Two-hand kettlebell swing: movement position"
+      }
+    ]
+  }
+]

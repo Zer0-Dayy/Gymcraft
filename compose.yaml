@@ -1,0 +1,49 @@
+name: gymcraft
+services:
+  gymcraft:
+    image: ghcr.io/zer0-dayy/gymcraft:v1.0.0
+    ports:
+      - target: 3004
+        published: "3004"
+        host_ip: 127.0.0.1
+        protocol: tcp
+    environment:
+      GYMCRAFT_TZ: Africa/Tunis
+    volumes:
+      - type: bind
+        source: /DATA/AppData/gymcraft
+        target: /data
+    init: true
+    restart: unless-stopped
+    x-casaos:
+      ports:
+        - container: "3004"
+          description:
+            en_US: Private web endpoint for Tailscale Serve
+      volumes:
+        - container: /data
+          description:
+            en_US: Gymcraft persistent data
+      envs:
+        - container: GYMCRAFT_TZ
+          description:
+            en_US: IANA time zone for workout and weigh-in dates
+x-casaos:
+  id: io.github.zer0-dayy.gymcraft
+  main: gymcraft
+  index: /
+  port_map: "3004"
+  scheme: http
+  icon: https://raw.githubusercontent.com/Zer0-Dayy/Gymcraft/main/gymcraft/static/icon.png
+  title:
+    en_US: Gymcraft
+  tagline:
+    en_US: Plan, learn, and log your workouts
+  description:
+    en_US: A private workout planner, exercise library, and strength tracker.
+  category: Health
+  developer: Zer0-Dayy
+  architectures:
+    - amd64
+    - arm64
+  version: "1.0.0"
