@@ -71,7 +71,7 @@ def preference_values(body):
     days = {day: integer(minutes, 1, 1440, "Time") for day, minutes in days.items()}
     if not isinstance(gear, list) or any(item not in GEAR for item in gear):
         abort(400, "Choose equipment from the list.")
-    count = integer(body.get("count"), 1, 3, "Sessions per week")
+    count = integer(body.get("count"), 1, planner.WEEKDAYS, "Sessions per week")
     recommended = planner.preferred_days({int(day): minutes for day, minutes in days.items()}, count)
     selected = body.get("selected")
     if selected is None:
@@ -139,10 +139,10 @@ def planning_rows(connection, preferences, *, extend=False):
            WHERE p.status = 'skipped' OR s.id IS NOT NULL OR (? = 1) OR p.day < ?
            ORDER BY p.day, p.id""", (extend, start.isoformat()),
     ).fetchall()
-    occupied = {row["day"] for row in locked}
+    occupied = {row["day"]: row["title"] for row in locked}
     earlier = [row for row in locked if row["day"] < start.isoformat()]
-    sequence = int(bool(earlier and earlier[-1]["title"] == "Full body A"))
-    rows = planner.generate(preferences, start, end, occupied, catalog(), sequence=sequence)
+    rows = planner.generate(preferences, start, end, occupied, catalog(),
+                            previous_title=earlier[-1]["title"] if earlier else None)
     return rows, start, end
 
 

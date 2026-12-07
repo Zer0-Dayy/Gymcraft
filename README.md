@@ -3,8 +3,10 @@
 Gymcraft is a private workout planner and tracker for CasaOS. Open it on your
 laptop to plan a week and on your phone to log sets at the gym.
 
-- Set your available weekdays, time, and equipment. Preview four weeks of
-  full-body sessions, then move, skip, edit, or extend them.
+- Set your available weekdays, time, and equipment. Preview four weeks with
+  up to one workout per available day. The preview updates as you edit and
+  shows planned time alongside available time. Move, skip, edit, or extend
+  the saved sessions in Plan.
 - Search the bundled library of more than 200 exercises. Every entry includes
   setup cues and a short video or images. The library covers machines, cables,
   dumbbells, barbells, kettlebells, bands, pull-up bars, and bodyweight exercises.
@@ -43,7 +45,7 @@ port mapping and set `GYMCRAFT_SECURE_COOKIE` to `"1"` in Compose.
 
 ### Upgrade an existing installation
 
-In the Gymcraft tile's settings, set the image tag to `v1.0.3` and save. Keep
+In the Gymcraft tile's settings, set the image tag to `v1.0.4` and save. Keep
 the same host directory mapped to `/data` to retain your password and workouts.
 An installation awaiting its first password will show the setup form.
 
@@ -58,7 +60,7 @@ sudo docker ps -a --format '{{.Names}}\t{{.Image}}'
 sudo docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}} {{index .Config.Labels "com.docker.compose.project.config_files"}}' YOUR_GYMCRAFT_CONTAINER
 ```
 
-In that file, set the image to `ghcr.io/zer0-dayy/gymcraft:v1.0.3`, remove
+In that file, set the image to `ghcr.io/zer0-dayy/gymcraft:v1.0.4`, remove
 `host_ip: 127.0.0.1` from the port mapping, and add `GYMCRAFT_SECURE_COOKIE: "0"`
 under `environment`. If the port is written as `127.0.0.1:3004:3004`, change
 it to `3004:3004`. Apply the updated file using the existing Compose project.
@@ -78,7 +80,7 @@ To install directly with Docker Compose, download the repository and run
 You can also build the checked-out source on your CasaOS host.
 
 ```sh
-docker build -t ghcr.io/zer0-dayy/gymcraft:v1.0.3 .
+docker build -t ghcr.io/zer0-dayy/gymcraft:v1.0.4 .
 docker compose up -d --pull never
 ```
 

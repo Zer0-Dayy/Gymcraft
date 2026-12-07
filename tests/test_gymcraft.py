@@ -77,6 +77,38 @@ class AppTests(unittest.TestCase):
         self.assertEqual(response.status_code, expected, response.get_data(as_text=True))
         return response.get_json()
 
+    def test_four_day_schedule_uses_each_days_time_budget(self):
+        preferences = {
+            "days": {"0": 105, "2": 105, "4": 45, "6": 45}, "count": 4,
+            "gear": ["Dumbbells", "Bench", "Incline bench", "Cable machine", "Leg press machine",
+                     "Chest press machine", "Lat pulldown machine", "Shoulder press machine", "Leg curl machine"],
+        }
+        preview = self.request("POST", "/plan/preview", preferences)
+        self.assertEqual(preview["preferences"]["selected"], [0, 2, 4, 6])
+        self.assertEqual(len(preview["plans"]), 16)
+        first_week = preview["plans"][:4]
+        self.assertEqual([row["title"] for row in first_week], ["Upper body", "Lower body"] * 2)
+        self.assertEqual([row["budget"] for row in first_week], [105, 105, 45, 45])
+        for longer, shorter in zip(first_week[:2], first_week[2:]):
+            self.assertGreater(longer["minutes"], shorter["minutes"])
+            self.assertGreater(len(longer["items"]), len(shorter["items"]))
+            self.assertLessEqual(longer["minutes"], longer["budget"])
+            self.assertLessEqual(shorter["minutes"], shorter["budget"])
+        self.request("POST", "/plan", preview["preferences"])
+        saved = self.request("GET", "/state")["plans"]
+        self.assertEqual([plan["budget"] for plan in saved[:4]], [105, 105, 45, 45])
+
+    def test_every_weekday_can_be_scheduled_without_equipment(self):
+        preferences = {"days": {str(day): 20 for day in range(7)}, "count": 7, "gear": []}
+        preview = self.request("POST", "/plan/preview", preferences)
+        self.assertEqual(preview["preferences"]["selected"], list(range(7)))
+        self.assertEqual(len(preview["plans"]), 28)
+        self.assertTrue(all(row["minutes"] == 20 for row in preview["plans"]))
+        self.assertEqual(self.request("POST", "/plan", preferences)["saved"], 28)
+        self.assertEqual(self.request("POST", "/plan/extend", {})["saved"], 28)
+        titles = [row["title"] for row in self.request("GET", "/state")["plans"]]
+        self.assertEqual(titles, ["Upper body", "Lower body"] * 28)
+
     def test_replanning_preserves_started_sessions_and_retry_does_not_duplicate_set(self):
         config = {"days": {"0": 45, "2": 20, "4": 60, "6": 15}, "gear": ["Dumbbells"], "count": 3}
         preview = self.request("POST", "/plan/preview", config)

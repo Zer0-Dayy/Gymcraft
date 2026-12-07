@@ -20,6 +20,9 @@ let exercises = [];
 let byId = new Map();
 let previewPlan;
 let planDraft;
+let previewTimer;
+let previewVersion = 0;
+let previewPending = false;
 let flowDay;
 let exerciseFilter = { query: "", gear: "", area: "", level: "", page: 1 };
 let strengthExercise = "";
@@ -240,7 +243,7 @@ function planRow(plan) {
   return `<div class="week-row"><div class="row-start">
     <span class="date-pill">${fmt(plan.day, "day")}<strong>${dayNumber(plan.day)}</strong></span>
     <div><span class="list-title">${esc(plan.title)}</span>
-      <p class="faint">${duration(workoutMinutes(plan.items))} · ${countLabel(plan.items.length, "exercise")} · ${status}</p></div></div>
+      <p class="faint">${duration(workoutMinutes(plan.items))} planned · ${duration(plan.budget)} available · ${status}</p></div></div>
     ${button("View", "plan-detail", { id: plan.id, classes: "small quiet", icon: "chevron" })}</div>`;
 }
 function historyRow(session) {
@@ -309,7 +312,7 @@ function availabilityForm() {
       ${weekdays.map((weekday, index) => {
         const time = prefs.days[index] ?? 45;
         return `<div class="day-input">
-          <label><input type="checkbox" name="day-${index}" ${prefs.days[index] ? "checked" : ""}><span>${weekday}</span></label>
+          <label><input type="checkbox" name="day-${index}" ${index in prefs.days ? "checked" : ""}><span>${weekday}</span></label>
           <label><input type="number" name="hours-${index}" min="0" max="24" value="${Math.floor(time / 60)}"
               aria-label="${weekday} hours"><span>h</span></label>
           <label><input type="number" name="minutes-${index}" min="0" max="59" value="${time % 60}"
@@ -318,7 +321,7 @@ function availabilityForm() {
       }).join("")}</div>
     </fieldset>
     <label class="field">Workouts per week <select name="count">
-      ${[1, 2, 3].map((n) => `<option ${n === prefs.count ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+      ${weekdays.map((_, index) => index + 1).map((n) => `<option ${n === prefs.count ? "selected" : ""}>${n}</option>`).join("")}</select></label>
     <fieldset><legend><strong>Equipment you can use</strong></legend>
       <p class="faint">Bodyweight exercises are always available.</p>
       <div class="gear-list">${state.gear.map((gear) => `<label class="gear-pill">
@@ -329,9 +332,11 @@ function availabilityForm() {
   </form>`;
 }
 function renderPreview() {
+  if (previewPending) return `<p class="empty" role="status">Updating workout preview…</p>`;
   if (!previewPlan) return `<p class="empty">Preview your availability to see a four-week plan.</p>`;
   const prefs = previewPlan.preferences;
   const selectable = Object.keys(prefs.days).map(Number);
+  const allowed = Math.min(prefs.count, selectable.filter((day) => prefs.days[day] >= previewPlan.minimum).length);
   const groups = new Map();
   for (const row of previewPlan.plans) {
     const week = monday(row.day);
@@ -344,15 +349,16 @@ function renderPreview() {
         <input type="checkbox" name="selected" value="${day}" ${prefs.selected.includes(day) ? "checked" : ""}
           ${prefs.days[day] < previewPlan.minimum ? "disabled" : ""}>${weekdays[day]}
         ${prefs.days[day] < previewPlan.minimum ? "· needs 20 min" : ""}</label>`).join("")}</div>
-      <p class="faint">Select up to ${prefs.count} of your available days.</p>
+      <p class="faint">Select up to ${allowed} of your available days.</p>
     </form>
     <div class="preview-weeks">${[...groups].map(([week, rows]) => `<div class="preview-week">
       <h3>Week of ${fmt(week, "short")}</h3>
-      ${rows.map((row) => `<p>${fmt(row.day, "day")} · ${esc(row.title)} · ${duration(row.minutes)}</p>
+      ${rows.map((row) => `<p>${fmt(row.day, "day")} · ${esc(row.title)} · ${duration(row.minutes)} planned
+        <span class="muted">/ ${duration(row.budget)} available</span></p>
         <p class="faint">${row.items.map((item) => esc(byId.get(item.exercise_id).name)).join(" · ")}</p>`).join("")}</div>`).join("")}
       ${groups.size ? "" : '<p class="empty">Choose a future workout day with at least 20 minutes available.</p>'}
     </div>
-    ${button("Save workout plan", "save-plan", { classes: "primary", icon: "check", disabled: !prefs.selected.length })}`;
+    ${button("Save workout plan", "save-plan", { classes: "primary", icon: "check", disabled: !previewPlan.plans.length })}`;
 }
 function planView() {
   const planned = state.plans.filter((plan) => plan.day >= state.today);
@@ -377,13 +383,50 @@ function readPlan(form) {
       days[index] = 60 * Number(values.get(`hours-${index}`)) + Number(values.get(`minutes-${index}`));
     }
   });
-  return { days, gear: values.getAll("gear"), count: Number(values.get("count")) };
+  const count = Number(values.get("count"));
+  const preferences = { days, gear: values.getAll("gear"), count };
+  const previous = planDraft || state.preferences;
+  if (previous?.selected && previous.count === count &&
+      previous.selected.every((day) => days[day] >= (previewPlan?.minimum ?? 20))) {
+    preferences.selected = previous.selected;
+  }
+  return preferences;
 }
-function updatePreview(data) {
-  previewPlan = data;
-  planDraft = data.preferences;
+function renderPreviewArea() {
   const area = document.querySelector("#preview-plan");
   if (area) area.innerHTML = renderPreview();
+}
+function queuePreview(preferences, delay = 0, focusDay) {
+  const version = ++previewVersion;
+  clearTimeout(previewTimer);
+  planDraft = preferences;
+  previewPlan = null;
+  previewPending = true;
+  renderPreviewArea();
+  const status = document.querySelector("[data-plan-status]");
+  if (status) status.textContent = "";
+
+  async function load() {
+    let result;
+    let message;
+    try {
+      result = await api("/plan/preview", "POST", preferences);
+      message = "Preview updated.";
+    } catch (error) {
+      message = error.message;
+    }
+    if (version !== previewVersion) return;
+    previewPlan = result;
+    previewPending = false;
+    renderPreviewArea();
+    const currentStatus = document.querySelector("[data-plan-status]");
+    if (currentStatus) currentStatus.textContent = message;
+    if (focusDay !== undefined) {
+      document.querySelector(`#day-selection [value="${focusDay}"]`)?.focus({ preventScroll: true });
+    }
+  }
+
+  previewTimer = setTimeout(load, delay);
 }
 
 function renderDialog(title, detail, html, context) {
@@ -794,9 +837,12 @@ document.addEventListener("click", (event) => {
     if (action === "start-plan" || action === "start-extra") return startWorkout(id);
     if (action === "save-plan") {
       if (!previewPlan) return;
+      const version = previewVersion;
       const result = await api("/plan", "POST", previewPlan.preferences);
-      previewPlan = null;
-      planDraft = null;
+      if (version === previewVersion) {
+        previewPlan = null;
+        planDraft = null;
+      }
       return refreshView(`${countLabel(result.saved, "workout")} scheduled.`);
     }
     if (action === "extend-plan") {
@@ -850,6 +896,7 @@ document.addEventListener("submit", (event) => {
   if (!form.matches("#availability, #picker-form, #note-form, #move-plan, #weight-form, [data-set-form]")) return;
   event.preventDefault();
   if (form.id === "picker-form") return;
+  if (form.id === "availability") return queuePreview(readPlan(form));
   const control = event.submitter || form.querySelector('button[type="submit"]');
   const values = new FormData(form);
   const { id, session, slot } = form.dataset;
@@ -870,18 +917,6 @@ document.addEventListener("submit", (event) => {
   }
 
   mutate(control, async () => {
-    if (form.id === "availability") {
-      const status = form.querySelector("[data-plan-status]");
-      status.textContent = "";
-      try {
-        const data = await api("/plan/preview", "POST", readPlan(form));
-        updatePreview(data);
-        status.textContent = "Preview updated.";
-      } catch (error) {
-        status.textContent = error.message;
-      }
-      return;
-    }
     if (form.id === "note-form") {
       const value = String(values.get("note")).trim();
       await api(`/notes/${id}`, "PUT", { value });
@@ -909,11 +944,8 @@ document.addEventListener("input", (event) => {
     renderLibraryResults();
   }
   if (event.target.id === "picker-query") renderPicker();
-  if (event.target.closest("#availability") && previewPlan) {
-    previewPlan = null;
-    document.querySelector("#preview-plan").innerHTML = renderPreview();
-    document.querySelector("[data-plan-status]").textContent = "";
-  }
+  const availability = event.target.closest("#availability");
+  if (availability) queuePreview(readPlan(availability), 250);
 });
 document.addEventListener("change", (event) => {
   const target = event.target;
@@ -937,10 +969,7 @@ document.addEventListener("change", (event) => {
       toast("Clear a selected day before choosing another.");
       return;
     }
-    mutate(null, async () => {
-      updatePreview(await api("/plan/preview", "POST", { ...previewPlan.preferences, selected }));
-      document.querySelector(`#day-selection [value="${target.value}"]`)?.focus({ preventScroll: true });
-    });
+    queuePreview({ ...previewPlan.preferences, selected }, 0, target.value);
   }
 });
 document.addEventListener("keydown", (event) => {
