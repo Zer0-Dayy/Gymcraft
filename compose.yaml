@@ -1,7 +1,7 @@
 name: gymcraft
 services:
   gymcraft:
-    image: ghcr.io/zer0-dayy/gymcraft:v1.0.2
+    image: ghcr.io/zer0-dayy/gymcraft:v1.0.3
     ports:
       - target: 3004
         published: "3004"
@@ -49,4 +49,4 @@ x-casaos:
   architectures:
     - amd64
     - arm64
-  version: "1.0.2"
+  version: "1.0.3"

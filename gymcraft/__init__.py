@@ -59,11 +59,23 @@ def create_app(config=None):
             session["csrf"] = secrets.token_urlsafe(32)
         return session["csrf"]
 
+    def store_owner(connection, password):
+        owner = {"hash": generate_password_hash(password), "version": secrets.token_hex(16)}
+        db.set_setting(connection, "owner", owner)
+        db.set_setting(connection, "login_attempts", [])
+        return owner
+
+    def sign_in(owner):
+        session.clear()
+        session.permanent = True
+        session["owner_version"] = owner["version"]
+        return redirect(url_for("index"))
+
     @app.before_request
     def protect():
         if request.endpoint in {None, "static", "health"}:
             return
-        if request.endpoint != "login" and app.config["REQUIRE_LOGIN"]:
+        if request.endpoint not in {"login", "setup"} and app.config["REQUIRE_LOGIN"]:
             owner = db.setting(db.get_db(), "owner")
             if not owner or session.get("owner_version") != owner["version"]:
                 if request.path.startswith("/api/"):
@@ -101,6 +113,21 @@ def create_app(config=None):
         db.get_db().execute("SELECT name FROM settings LIMIT 1").fetchone()
         return {"status": "ok"}
 
+    @app.post("/setup")
+    def setup():
+        if not app.config["REQUIRE_LOGIN"]:
+            return redirect(url_for("index"))
+        password = request.form.get("password", "")
+        confirmation = request.form.get("confirm_password", "")
+        with db.write() as connection:
+            if db.setting(connection, "owner"):
+                return redirect(url_for("login"))
+            if not password or password != confirmation:
+                error = "The passwords did not match." if password else "Enter a password."
+                return render_template("login.html", csrf=token(), owner=None, error=error), 400
+            owner = store_owner(connection, password)
+        return sign_in(owner)
+
     @app.route("/login", methods=["GET", "POST"])
     def login():
         if not app.config["REQUIRE_LOGIN"]:
@@ -118,12 +145,9 @@ def create_app(config=None):
                 attempts = [seen for seen in attempts if now - seen < 60]
                 if len(attempts) >= 8:
                     error = "Too many attempts. Try again in a minute."
-                elif len(password) <= 256 and check_password_hash(owner["hash"], password):
+                elif check_password_hash(owner["hash"], password):
                     db.set_setting(connection, "login_attempts", [])
-                    session.clear()
-                    session.permanent = True
-                    session["owner_version"] = owner["version"]
-                    return redirect(url_for("index"))
+                    return sign_in(owner)
                 else:
                     db.set_setting(connection, "login_attempts", [*attempts, now])
                     error = "That password did not match."
@@ -138,13 +162,10 @@ def create_app(config=None):
     @click.password_option(confirmation_prompt=True)
     def owner_password(password):
         """Set or rotate the single-owner login password."""
-        if not 12 <= len(password) <= 256:
-            raise click.UsageError("Use a password between 12 and 256 characters.")
+        if not password:
+            raise click.UsageError("Enter a password.")
         with db.write() as connection:
-            db.set_setting(connection, "owner", {
-                "hash": generate_password_hash(password), "version": secrets.token_hex(16),
-            })
-            db.set_setting(connection, "login_attempts", [])
+            store_owner(connection, password)
         click.echo("Owner password saved.")
 
     return app

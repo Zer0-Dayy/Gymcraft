@@ -141,6 +141,48 @@ class AppTests(unittest.TestCase):
         self.assertEqual(len(state["plans"]), 8)
         self.assertEqual(state["plans"][0]["day"], "2026-12-08")
 
+    def test_first_run_accepts_short_password_and_cannot_replace_existing_owner(self):
+        app = create_app({**self.config, "REQUIRE_LOGIN": True})
+        client, other_browser = app.test_client(), app.test_client()
+        self.assertEqual(client.get("/api/state").status_code, 401)
+        self.assertIn(b"Set up your login", client.get("/", follow_redirects=True).data)
+        self.assertEqual(client.post("/setup", data={"password": "x", "confirm_password": "x"}).status_code, 403)
+        self.assertIn(b"Set up your login", other_browser.get("/login").data)
+        with client.session_transaction() as session:
+            csrf = session["csrf"]
+        with other_browser.session_transaction() as session:
+            stale_csrf = session["csrf"]
+
+        invalid = client.post("/setup", data={"csrf": csrf, "password": "x", "confirm_password": "y"})
+        self.assertEqual(invalid.status_code, 400)
+        self.assertIn(b"The passwords did not match.", invalid.data)
+        saved = client.post("/setup", data={"csrf": csrf, "password": "x", "confirm_password": "x"})
+        self.assertEqual(saved.location, "/")
+        self.assertEqual(client.get("/api/state").status_code, 200)
+
+        stale = other_browser.post("/setup", data={"csrf": stale_csrf, "password": "y", "confirm_password": "y"})
+        self.assertEqual(stale.location, "/login")
+        self.assertEqual(other_browser.get("/api/state").status_code, 401)
+        self.assertIn(b"Sign in", other_browser.get("/login").data)
+        result = other_browser.post("/login", data={"csrf": stale_csrf, "password": "x"})
+        self.assertEqual(result.location, "/")
+        self.assertEqual(other_browser.get("/api/state").status_code, 200)
+
+    def test_web_setup_and_sign_in_accept_long_password(self):
+        app = create_app({**self.config, "REQUIRE_LOGIN": True})
+        client = app.test_client()
+        client.get("/login")
+        with client.session_transaction() as session:
+            csrf = session["csrf"]
+        password = "a" * 300
+        self.assertEqual(client.post("/setup", data={"csrf": csrf, "password": password,
+                                                     "confirm_password": password}).location, "/")
+        browser = app.test_client()
+        browser.get("/login")
+        with browser.session_transaction() as session:
+            csrf = session["csrf"]
+        self.assertEqual(browser.post("/login", data={"csrf": csrf, "password": password}).location, "/")
+
     def test_production_login_and_csrf(self):
         app = create_app({**self.config, "REQUIRE_LOGIN": True, "SESSION_COOKIE_SECURE": True})
         cli = app.test_cli_runner()

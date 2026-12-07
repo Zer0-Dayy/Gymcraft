@@ -19,18 +19,12 @@ laptop to plan a week and on your phone to log sets at the gym.
    [compose.yaml](https://raw.githubusercontent.com/Zer0-Dayy/Gymcraft/main/compose.yaml).
    The container publishes port **3004** on your home network and maps
    `/DATA/AppData/gymcraft` on the server to `/data` in the container.
-2. In a terminal on your CasaOS server, find the running container name and set
-   a single-owner password. Use at least 12 characters.
+2. Open the Gymcraft tile or visit `http://YOUR_CASAOS_IP:3004` from your
+   home network. On the first visit, enter and confirm any nonempty password,
+   then select **Set password**. Gymcraft signs you in immediately.
 
-   ```sh
-   sudo docker ps --format '{{.Names}}\t{{.Image}}'
-   sudo docker exec -it --user 10001:10001 YOUR_GYMCRAFT_CONTAINER \
-     flask --app gymcraft owner-password
-   ```
-
-3. Open the Gymcraft tile or visit `http://YOUR_CASAOS_IP:3004` from your
-   home network and sign in. Use this HTTP address on your trusted home
-   network. Keep port 3004 off your router's port-forwarding list.
+Use the HTTP address on your trusted home network and keep port 3004 off your
+router's port-forwarding list.
 
 ### Access Gymcraft outside your home with Tailscale
 
@@ -47,6 +41,12 @@ by `tailscale serve status`. Gymcraft uses secure cookies through Tailscale
 Serve. For a Tailscale-only installation, add `host_ip: 127.0.0.1` to the
 port mapping and set `GYMCRAFT_SECURE_COOKIE` to `"1"` in Compose.
 
+### Upgrade an existing installation
+
+In the Gymcraft tile's settings, set the image tag to `v1.0.3` and save. Keep
+the same host directory mapped to `/data` to retain your password and workouts.
+An installation awaiting its first password will show the setup form.
+
 ### Enable home network access on an existing install
 
 Update the installed Compose configuration and keep the same host folder
@@ -58,7 +58,7 @@ sudo docker ps -a --format '{{.Names}}\t{{.Image}}'
 sudo docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}} {{index .Config.Labels "com.docker.compose.project.config_files"}}' YOUR_GYMCRAFT_CONTAINER
 ```
 
-In that file, set the image to `ghcr.io/zer0-dayy/gymcraft:v1.0.2`, remove
+In that file, set the image to `ghcr.io/zer0-dayy/gymcraft:v1.0.3`, remove
 `host_ip: 127.0.0.1` from the port mapping, and add `GYMCRAFT_SECURE_COOKIE: "0"`
 under `environment`. If the port is written as `127.0.0.1:3004:3004`, change
 it to `3004:3004`. Apply the updated file using the existing Compose project.
@@ -73,17 +73,24 @@ are stored in the `/data` mount.
 ### Install with Docker Compose
 
 To install directly with Docker Compose, download the repository and run
-`docker compose up -d`. You can run the owner command using Compose:
-
-```sh
-docker compose exec --user 10001:10001 gymcraft flask --app gymcraft owner-password
-```
+`docker compose up -d`. Open the app in your browser to set up your login.
 
 You can also build the checked-out source on your CasaOS host.
 
 ```sh
-docker build -t ghcr.io/zer0-dayy/gymcraft:v1.0.2 .
+docker build -t ghcr.io/zer0-dayy/gymcraft:v1.0.3 .
 docker compose up -d --pull never
+```
+
+### Reset the owner password
+
+Run the owner command on your CasaOS server. Find the Gymcraft container name
+and use it in the second command.
+
+```sh
+sudo docker ps --format '{{.Names}}\t{{.Image}}'
+sudo docker exec -it --user 10001:10001 YOUR_GYMCRAFT_CONTAINER \
+  flask --app gymcraft owner-password
 ```
 
 ## Data and backup
