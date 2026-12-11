@@ -53,6 +53,22 @@ CREATE TABLE IF NOT EXISTS notes (
 PRAGMA user_version = 1;
 """
 
+PUBLIC_ACCESS_SCHEMA = """
+BEGIN IMMEDIATE;
+CREATE TABLE IF NOT EXISTS public_sessions (
+    token_hash TEXT PRIMARY KEY,
+    expires_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS public_login_attempts (
+    client TEXT PRIMARY KEY,
+    attempts TEXT NOT NULL,
+    expires_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS public_login_attempts_expiry ON public_login_attempts(expires_at);
+PRAGMA user_version = 2;
+COMMIT;
+"""
+
 
 def timestamp():
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
@@ -69,8 +85,11 @@ def initialize(path):
     db = connect(path)
     try:
         db.execute("PRAGMA journal_mode = WAL")
-        if db.execute("PRAGMA user_version").fetchone()[0] == 0:
+        version = db.execute("PRAGMA user_version").fetchone()[0]
+        if version == 0:
             db.executescript(SCHEMA)
+        if version < 2:
+            db.executescript(PUBLIC_ACCESS_SCHEMA)
     finally:
         db.close()
 

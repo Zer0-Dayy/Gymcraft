@@ -6,12 +6,12 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import click
-from flask import Flask, abort, jsonify, redirect, render_template, request, session, url_for
+from flask import Flask, abort, g, jsonify, make_response, redirect, render_template, request, session, url_for
 from flask.sessions import SecureCookieSessionInterface
 from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from . import db
+from . import db, public_access
 from .api import api
 from .catalog import load_catalog
 
@@ -31,6 +31,7 @@ def create_app(config=None):
         DATABASE=os.environ.get("GYMCRAFT_DB", "data/gymcraft.sqlite3"),
         TIMEZONE=os.environ.get("GYMCRAFT_TZ", "Africa/Tunis"),
         REQUIRE_LOGIN=os.environ.get("GYMCRAFT_REQUIRE_LOGIN", "1") != "0",
+        PUBLIC_ORIGIN=os.environ.get("GYMCRAFT_PUBLIC_ORIGIN", ""),
         SESSION_COOKIE_SECURE=os.environ.get("GYMCRAFT_SECURE_COOKIE", "0") == "1",
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
@@ -40,6 +41,8 @@ def create_app(config=None):
     )
     if config:
         app.config.update(config)
+    public_origin = public_access.configure(app)
+    owner_setting = "public_owner" if public_origin else "owner"
     app.config["ZONE"] = ZoneInfo(app.config["TIMEZONE"])
     app.extensions["exercises"] = load_catalog()
     path = Path(app.config["DATABASE"])
@@ -61,23 +64,41 @@ def create_app(config=None):
 
     def store_owner(connection, password):
         owner = {"hash": generate_password_hash(password), "version": secrets.token_hex(16)}
-        db.set_setting(connection, "owner", owner)
-        db.set_setting(connection, "login_attempts", [])
+        db.set_setting(connection, owner_setting, owner)
+        if public_origin:
+            connection.execute("DELETE FROM public_sessions")
+            connection.execute("DELETE FROM public_login_attempts")
+        else:
+            db.set_setting(connection, "login_attempts", [])
         return owner
 
-    def sign_in(owner):
+    def now_seconds():
+        return int(app.config["NOW"]().timestamp())
+
+    def authenticated(connection, owner):
+        if not owner or session.get("owner_version") != owner["version"]:
+            return False
+        return not public_origin or public_access.session_is_active(connection, now_seconds())
+
+    def sign_in(owner, connection=None):
         session.clear()
         session.permanent = True
         session["owner_version"] = owner["version"]
+        if public_origin:
+            lifetime = int(app.permanent_session_lifetime.total_seconds())
+            public_access.start_session(connection, now_seconds(), lifetime)
         return redirect(url_for("index"))
 
     @app.before_request
     def protect():
+        public_access.check_request(public_origin)
+        if public_origin and request.endpoint == "setup":
+            abort(404)
         if request.endpoint in {None, "static", "health"}:
             return
         if request.endpoint not in {"login", "setup"} and app.config["REQUIRE_LOGIN"]:
-            owner = db.setting(db.get_db(), "owner")
-            if not owner or session.get("owner_version") != owner["version"]:
+            connection = db.get_db()
+            if not authenticated(connection, db.setting(connection, owner_setting)):
                 if request.path.startswith("/api/"):
                     abort(401, "Sign in to continue.")
                 return redirect(url_for("login"))
@@ -94,6 +115,8 @@ def create_app(config=None):
         response.headers.setdefault("Content-Security-Policy",
                                     "default-src 'self'; object-src 'none'; base-uri 'none'; "
                                     "form-action 'self'; frame-ancestors 'none'; style-src 'self'")
+        if getattr(g, "public_https", False):
+            response.headers["Strict-Transport-Security"] = "max-age=31536000"
         if request.endpoint != "static":
             response.headers["Cache-Control"] = "no-store"
         return response
@@ -132,40 +155,69 @@ def create_app(config=None):
     def login():
         if not app.config["REQUIRE_LOGIN"]:
             return redirect(url_for("index"))
-        owner = db.setting(db.get_db(), "owner")
-        if owner and session.get("owner_version") == owner["version"]:
+        connection = db.get_db()
+        owner = db.setting(connection, owner_setting)
+        if public_origin and not owner:
+            abort(503, "The owner needs to finish login setup on the server.")
+        if authenticated(connection, owner):
             return redirect(url_for("index"))
         error = None
+        status = 200
         if request.method == "POST" and owner:
             password = request.form.get("password", "")
-            now = int(app.config["NOW"]().timestamp())
+            now = now_seconds()
+            key = public_access.client_key(app.secret_key) if public_origin else None
             with db.write() as connection:
-                owner = db.setting(connection, "owner")
-                attempts = db.setting(connection, "login_attempts", [])
+                owner = db.setting(connection, owner_setting)
+                attempts = (public_access.get_attempts(connection, key, now) if key
+                            else db.setting(connection, "login_attempts", []))
                 attempts = [seen for seen in attempts if now - seen < 60]
                 if len(attempts) >= 8:
                     error = "Too many attempts. Try again in a minute."
-                elif check_password_hash(owner["hash"], password):
-                    db.set_setting(connection, "login_attempts", [])
-                    return sign_in(owner)
+                    status = 429
                 else:
-                    db.set_setting(connection, "login_attempts", [*attempts, now])
+                    valid = check_password_hash(owner["hash"], password)
+                    attempts = [] if valid else [*attempts, now]
+                    if key:
+                        public_access.remember_attempts(connection, key, attempts)
+                    else:
+                        db.set_setting(connection, "login_attempts", attempts)
+                    if valid:
+                        return sign_in(owner, connection)
+                    status = 401
                     error = "That password did not match."
-        return render_template("login.html", csrf=token(), owner=owner, error=error), 401 if error else 200
+        response = make_response(render_template("login.html", csrf=token(), owner=owner, error=error), status)
+        if status == 429:
+            response.headers["Retry-After"] = "60"
+        return response
 
     @app.post("/logout")
     def logout():
+        if public_origin:
+            with db.write() as connection:
+                connection.execute("DELETE FROM public_sessions WHERE token_hash = ?", (public_access.session_digest(),))
         session.clear()
         return redirect(url_for("login"))
 
     @app.cli.command("owner-password")
-    @click.password_option(confirmation_prompt=True)
-    def owner_password(password):
+    @click.option("--generate", is_flag=True, help="Generate a random owner password.")
+    @click.option("--password", hide_input=True)
+    def owner_password(generate, password):
         """Set or rotate the single-owner login password."""
+        if generate and password is not None:
+            raise click.UsageError("Choose either --generate or --password.")
+        if public_origin and not generate:
+            raise click.UsageError("Use --generate to set a password for public access.")
+        if generate:
+            password = secrets.token_urlsafe(24)
+        elif password is None:
+            password = click.prompt("Password", hide_input=True, confirmation_prompt=True)
         if not password:
             raise click.UsageError("Enter a password.")
         with db.write() as connection:
             store_owner(connection, password)
+        if generate:
+            click.echo(f"Owner password: {password}")
         click.echo("Owner password saved.")
 
     return app

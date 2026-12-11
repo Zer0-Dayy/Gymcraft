@@ -2,7 +2,7 @@ import csv
 import io
 import tempfile
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from uuid import uuid4
 
@@ -243,6 +243,78 @@ class AppTests(unittest.TestCase):
         proxy = app.test_client().get("/", base_url="http://home-server.example.ts.net:8443",
                                       headers={"X-Forwarded-Proto": "https"})
         self.assertIn("; Secure", proxy.headers["Set-Cookie"])
+
+    def test_public_access_requires_configuration_and_a_generated_owner(self):
+        self.assertEqual(self.client.get("/", headers={"Tailscale-Funnel-Request": "?1"}).status_code, 403)
+        config = {**self.config, "PUBLIC_ORIGIN": "https://gymcraft.example:10000"}
+        app = create_app(config)
+        client = app.test_client()
+        proxy = {"X-Forwarded-Proto": "https", "X-Forwarded-Host": "gymcraft.example:10000"}
+        hostname = "http://gymcraft.example:10000"
+        self.assertEqual(client.get("/health").status_code, 200)
+        self.assertEqual(client.get("/login", base_url=hostname).status_code, 421)
+        self.assertEqual(client.get("/login", base_url="http://other.example", headers=proxy).status_code, 421)
+        self.assertEqual(client.get("/login", base_url=hostname, headers=proxy).status_code, 503)
+        self.assertEqual(client.post("/setup", base_url=hostname, headers=proxy).status_code, 404)
+        self.assertEqual(client.get("/api/state", base_url=hostname, headers=proxy).status_code, 401)
+        self.assertEqual(client.get("/api/export/workouts.csv", base_url=hostname, headers=proxy).status_code, 401)
+        cli = app.test_cli_runner()
+        self.assertNotEqual(cli.invoke(args=["owner-password", "--password", "x"]).exit_code, 0)
+        self.assertEqual(cli.invoke(args=["owner-password", "--generate"]).exit_code, 0)
+        self.assertIn(b"Sign in", client.get("/login", base_url=hostname, headers=proxy).data)
+
+    def test_public_sessions_expire_and_logout_revokes_the_cookie(self):
+        origin = "https://gymcraft.example"
+        config = {**self.config, "PUBLIC_ORIGIN": origin}
+        app = create_app(config)
+        result = app.test_cli_runner().invoke(args=["owner-password", "--generate"])
+        self.assertEqual(result.exit_code, 0, result.output)
+        password = result.output.splitlines()[0].removeprefix("Owner password: ")
+        self.assertEqual(len(password), 32)
+        client = app.test_client()
+        client.get("/login", base_url=origin)
+        with client.session_transaction(base_url=origin) as data:
+            csrf = data["csrf"]
+        response = client.post("/login", base_url=origin, data={"password": password, "csrf": csrf})
+        cookie = response.headers["Set-Cookie"]
+        self.assertTrue(cookie.startswith("__Host-gymcraft="))
+        for attribute in ("Secure", "HttpOnly", "SameSite=Lax", "Path=/", "Expires="):
+            self.assertIn(attribute, cookie)
+        self.assertIn("max-age=", response.headers["Strict-Transport-Security"])
+
+        client.get("/", base_url=origin)
+        saved = client.get_cookie("__Host-gymcraft", domain="gymcraft.example").value
+        restarted = create_app(config).test_client()
+        restarted.set_cookie("__Host-gymcraft", saved, domain="gymcraft.example")
+        self.assertEqual(restarted.get("/api/state", base_url=origin).status_code, 200)
+        expired = create_app({**config, "NOW": lambda: CLOCK + timedelta(days=31)}).test_client()
+        expired.set_cookie("__Host-gymcraft", saved, domain="gymcraft.example")
+        self.assertEqual(expired.get("/api/state", base_url=origin).status_code, 401)
+
+        with client.session_transaction(base_url=origin) as data:
+            csrf = data["csrf"]
+        self.assertEqual(client.post("/logout", base_url=origin, data={"csrf": csrf}).status_code, 302)
+        self.assertEqual(restarted.get("/api/state", base_url=origin).status_code, 401)
+
+    def test_public_login_throttles_one_client_without_blocking_another(self):
+        origin = "https://gymcraft.example"
+        app = create_app({**self.config, "PUBLIC_ORIGIN": origin})
+        result = app.test_cli_runner().invoke(args=["owner-password", "--generate"])
+        self.assertEqual(result.exit_code, 0, result.output)
+        password = result.output.splitlines()[0].removeprefix("Owner password: ")
+        client = app.test_client()
+        client.get("/login", base_url=origin)
+        with client.session_transaction(base_url=origin) as data:
+            csrf = data["csrf"]
+        alice = {"X-Forwarded-For": "192.0.2.1"}
+        for _ in range(8):
+            rejected = client.post("/login", base_url=origin, headers=alice, data={"password": "wrong", "csrf": csrf})
+            self.assertEqual(rejected.status_code, 401)
+        limited = client.post("/login", base_url=origin, headers=alice, data={"password": password, "csrf": csrf})
+        self.assertEqual(limited.status_code, 429)
+        allowed = client.post("/login", base_url=origin, headers={"X-Forwarded-For": "192.0.2.2"},
+                              data={"password": password, "csrf": csrf})
+        self.assertEqual(allowed.status_code, 302)
 
 
 if __name__ == "__main__":
