@@ -244,7 +244,7 @@ class AppTests(unittest.TestCase):
                                       headers={"X-Forwarded-Proto": "https"})
         self.assertIn("; Secure", proxy.headers["Set-Cookie"])
 
-    def test_public_access_requires_configuration_and_a_generated_owner(self):
+    def test_public_access_requires_configuration_and_an_owner(self):
         self.assertEqual(self.client.get("/", headers={"Tailscale-Funnel-Request": "?1"}).status_code, 403)
         config = {**self.config, "PUBLIC_ORIGIN": "https://gymcraft.example:10000"}
         app = create_app(config)
@@ -262,6 +262,25 @@ class AppTests(unittest.TestCase):
         self.assertNotEqual(cli.invoke(args=["owner-password", "--password", "x"]).exit_code, 0)
         self.assertEqual(cli.invoke(args=["owner-password", "--generate"]).exit_code, 0)
         self.assertIn(b"Sign in", client.get("/login", base_url=hostname, headers=proxy).data)
+
+    def test_public_owner_can_choose_a_password_at_the_prompt(self):
+        origin = "https://gymcraft.example"
+        app = create_app({**self.config, "PUBLIC_ORIGIN": origin})
+        runner = app.test_cli_runner()
+        short = runner.invoke(args=["owner-password"], input="too short\ntoo short\n")
+        self.assertIn("Use at least 16 characters", short.output)
+        self.assertNotEqual(short.exit_code, 0)
+        password = "sample private phrase"
+        saved = runner.invoke(args=["owner-password"], input=f"{password}\n{password}\n")
+        self.assertEqual(saved.exit_code, 0, saved.output)
+        self.assertNotIn(password, saved.output)
+        client = app.test_client()
+        client.get("/login", base_url=origin)
+        with client.session_transaction(base_url=origin) as data:
+            csrf = data["csrf"]
+        response = client.post("/login", base_url=origin, data={"password": password, "csrf": csrf})
+        self.assertEqual(response.location, "/")
+        self.assertEqual(client.get("/api/state", base_url=origin).status_code, 200)
 
     def test_public_sessions_expire_and_logout_revokes_the_cookie(self):
         origin = "https://gymcraft.example"

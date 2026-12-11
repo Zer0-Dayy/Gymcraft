@@ -206,14 +206,16 @@ def create_app(config=None):
         """Set or rotate the single-owner login password."""
         if generate and password is not None:
             raise click.UsageError("Choose either --generate or --password.")
-        if public_origin and not generate:
-            raise click.UsageError("Use --generate to set a password for public access.")
+        if public_origin and password is not None:
+            raise click.UsageError("Enter your public password at the prompt or use --generate.")
         if generate:
             password = secrets.token_urlsafe(24)
         elif password is None:
             password = click.prompt("Password", hide_input=True, confirmation_prompt=True)
         if not password:
             raise click.UsageError("Enter a password.")
+        if public_origin and len(password) < 16:
+            raise click.UsageError("Use at least 16 characters for public access.")
         with db.write() as connection:
             store_owner(connection, password)
         if generate:
